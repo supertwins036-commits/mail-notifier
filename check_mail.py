@@ -29,6 +29,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -40,6 +41,8 @@ WEEKDAYS_JA = "月火水木金土日"
 STATE_PATH = Path(__file__).with_name("state.json")
 DISCORD_TIMEOUT_SEC = 20
 IMAP_TIMEOUT_SEC = 30
+CONNECT_TRIES = 3
+CONNECT_WAIT_SEC = 10
 # 一度に知らせる上限。設定の誤りで大量に飛ばないように。超えた分は次の回に回る。
 MAX_NOTIFY_PER_RUN = 10
 
@@ -280,6 +283,18 @@ class Mailbox:
             pass
 
 
+def open_mailbox(cfg: Config, factory=Mailbox, sleep=time.sleep):
+    """つなぐ。時間切れや切断だけをやり直す(パスワードの誤りは、締め出されないよう繰り返さない)。"""
+    for attempt in range(1, CONNECT_TRIES + 1):
+        try:
+            return factory(cfg)
+        except (OSError, imaplib.IMAP4.abort) as e:
+            if attempt == CONNECT_TRIES:
+                raise
+            print(f"メールサーバーにつながりません({type(e).__name__})。{CONNECT_WAIT_SEC}秒後にやり直します")
+            sleep(CONNECT_WAIT_SEC)
+
+
 def run(cfg: Config, box, state_path: Path, notify=send_discord) -> int:
     """新着を調べて知らせる。知らせた件数を返す。"""
     state = load_state(state_path)
@@ -337,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     box = None
     try:
-        box = Mailbox(cfg)
+        box = open_mailbox(cfg)
         run(cfg, box, STATE_PATH)
         return 0
     except imaplib.IMAP4.error as e:

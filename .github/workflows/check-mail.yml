@@ -3,7 +3,7 @@ name: check-mail
 
 on:
   schedule:
-    # 5分おき(GitHub の最短)。混雑時は遅れたり抜けたりすることがある。
+    # 予備。GitHub の間引きで実際は数時間おきになるので、5分おきの呼び出しは gas/ の Apps Script が行う。
     # 非公開リポジトリでは無料枠(月2000分)を超えるので "*/30 * * * *" などにする。
     - cron: "*/5 * * * *"
   workflow_dispatch:      # Actions の画面から手で動かせるように

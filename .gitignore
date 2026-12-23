@@ -3,3 +3,5 @@ __pycache__/
 .env
 # 引き継ぎ書は非公開の ~/.claude 側に置く(公開リポジトリに入れない)
 /handoff*.md
+# Apps Script の番号(PC ごとに持つ)
+.clasp.json

@@ -149,6 +149,35 @@ class TestModeTest(unittest.TestCase):
         self.assertEqual(cm.send_test({"DISCORD_WEBHOOK_URL": "https://x"}, boom), 1)
 
 
+class ConnectTest(unittest.TestCase):
+    def connect(self, *results):
+        results, waits = list(results), []
+
+        def factory(cfg):
+            r = results.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+
+        try:
+            return cm.open_mailbox(None, factory, waits.append), len(waits)
+        except Exception as e:
+            return e, len(waits)
+
+    def test_retries_timeout_then_succeeds(self):
+        self.assertEqual(self.connect(TimeoutError(), "box"), ("box", 1))
+
+    def test_gives_up_after_limit(self):
+        err, waits = self.connect(*[TimeoutError()] * cm.CONNECT_TRIES)
+        self.assertIsInstance(err, TimeoutError)
+        self.assertEqual(waits, cm.CONNECT_TRIES - 1)
+
+    def test_login_error_is_not_retried(self):
+        err, waits = self.connect(cm.imaplib.IMAP4.error("LOGIN failed"), "box")
+        self.assertIsInstance(err, cm.imaplib.IMAP4.error)
+        self.assertEqual(waits, 0)
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
